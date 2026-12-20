@@ -20,7 +20,8 @@ It is a small wrapper around an open voice model, [Qwen3-TTS](https://huggingfac
 Paste this into Claude Code:
 
 ```text
-Install the voiceover skill from https://github.com/Itsme23476/claude-voiceover and set it up on this computer.
+Install the voiceover skill from https://github.com/Itsme23476/claude-voiceover
+and set it up on this computer.
 ```
 
 For an agent doing the install:
