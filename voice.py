@@ -32,7 +32,7 @@ SR = 24000
 
 def done(**info):
     print(json.dumps(info), flush=True)
-    sys.exit(0 if info.get("ok", True) else 1)
+    sys.exit(0 if info.get("ok", True) or info.get("needs_yes") else 1)  # asking for a yes is not a failure
 
 
 def status():
