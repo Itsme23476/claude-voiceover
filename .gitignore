@@ -1,0 +1,4 @@
+.devhome/
+.devtest/
+.fresh-test/
+__pycache__/

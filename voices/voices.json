@@ -1,0 +1,107 @@
+{
+ "narrator": {
+  "name": "Narrator",
+  "description": "A calm, confident American man in his thirties with a clear, friendly voice and a medium pace, like a YouTube tutorial narrator.",
+  "ref": "ref_narrator.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_narrator.m4a"
+ },
+ "documentary": {
+  "name": "Documentary",
+  "description": "A warm British woman in her forties, speaking slowly and reassuringly, like a documentary narrator.",
+  "ref": "ref_documentary.wav",
+  "ref_text": "You can now create AI voiceovers completely for free, on your own computer.",
+  "demo": "demo_documentary.m4a"
+ },
+ "advert": {
+  "name": "Advert",
+  "description": "An energetic young American woman, upbeat and quick, like the voice of a product advert.",
+  "ref": "ref_advert.wav",
+  "ref_text": "Most people pay twenty-two dollars a month for this. I am going to show you how to get it for zero.",
+  "demo": "demo_advert.m4a"
+ },
+ "trailer": {
+  "name": "Trailer",
+  "description": "A very deep, gravelly American man in his fifties, slow and dramatic, like a movie trailer voice.",
+  "ref": "ref_trailer.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_trailer.m4a"
+ },
+ "vlogger": {
+  "name": "Vlogger",
+  "description": "A casual, friendly American man in his mid twenties with a natural, medium-low male voice, relaxed, like a vlogger talking to a friend.",
+  "ref": "ref_vlogger.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_vlogger.m4a"
+ },
+ "storyteller": {
+  "name": "Storyteller",
+  "description": "An elderly British man with a warm, gentle voice, unhurried, like a grandfather reading an audiobook.",
+  "ref": "ref_storyteller.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_storyteller.m4a"
+ },
+ "anchor": {
+  "name": "News anchor",
+  "description": "A crisp, professional American woman in her thirties with a neutral accent and a steady pace, like a news anchor.",
+  "ref": "ref_anchor.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_anchor.m4a"
+ },
+ "calm": {
+  "name": "Calm",
+  "description": "A soft, soothing woman in her thirties speaking very slowly and quietly, like a meditation guide.",
+  "ref": "ref_calm.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_calm.m4a"
+ },
+ "hype": {
+  "name": "Hype",
+  "description": "An excited young American man with a clearly male, medium-pitched voice, speaking fast with lots of energy, like a gaming streamer.",
+  "ref": "ref_hype.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_hype.m4a"
+ },
+ "explainer": {
+  "name": "Explainer",
+  "description": "A clear, confident American man in his forties, professional and measured, like a corporate explainer video.",
+  "ref": "ref_explainer.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_explainer.m4a"
+ },
+ "aussie": {
+  "name": "Aussie",
+  "description": "A relaxed, cheerful Australian woman in her late twenties with a friendly, easygoing tone.",
+  "ref": "ref_aussie.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_aussie.m4a"
+ },
+ "tech": {
+  "name": "Tech reviewer",
+  "description": "An articulate American man in his thirties with a clear, medium-low male voice, upbeat and precise, like a tech reviewer on YouTube.",
+  "ref": "ref_tech.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_tech.m4a"
+ },
+ "bedtime": {
+  "name": "Bedtime story",
+  "description": "A gentle, playful American woman with a warm smile in her voice, like someone reading a bedtime story to children.",
+  "ref": "ref_bedtime.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_bedtime.m4a"
+ },
+ "coach": {
+  "name": "Coach",
+  "description": "A man in his forties with a deep, strong male voice and a firm, punchy delivery, like a fitness coach motivating a client.",
+  "ref": "ref_coach.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_coach.m4a"
+ },
+ "luxury": {
+  "name": "Luxury ad",
+  "description": "A smooth, low, elegant British woman in her thirties, slow and confident, like a luxury brand advert.",
+  "ref": "ref_luxury.wav",
+  "ref_text": "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence.",
+  "demo": "demo_luxury.m4a"
+ }
+}
