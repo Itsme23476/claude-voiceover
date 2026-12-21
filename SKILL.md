@@ -61,7 +61,8 @@ The voices speak about 2.8 words a second. So 15 seconds is about 40 words, 30 s
 ## Limits to be honest about
 
 - A Mac with an M1 chip or newer, or a Windows PC. Macs with an Intel chip don't work.
-- On Windows it is fast only with an NVIDIA graphics card. Without one it works, slowly.
+- On Windows without an NVIDIA graphics card it works, but slowly: a 10-second line takes about a minute, so a 5-minute script takes about half an hour. Say so before a long script, and run it in the background.
+- On Windows with an NVIDIA card, lines are made on the card. That was not measured on a real card yet, so don't promise a speed.
 - About 10 languages; English is the one that was tested.
 - A saved voice cannot change mood from line to line. Make a second voice with `--mood` for that.
 - A 10-second line takes about 6 seconds on an M1 Pro. The first line after a pause is slower.

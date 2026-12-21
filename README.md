@@ -54,6 +54,9 @@ Write a 30-second intro for a video about sourdough, then turn it into a voiceov
 - About 10 languages; English is the one that was tested.
 - No dubbing, no emotion slider, 15 voices and not thousands.
 - Slower than a cloud service: a 10-second line takes about 6 seconds on an M1 Pro.
+- On Windows without an NVIDIA graphics card it is much slower: a 10-second line takes about a minute (measured on a 4-core test machine).
+- On Windows, every command is tested on a real Windows machine without a graphics card (see `.github/workflows/windows.yml`). The install for NVIDIA cards is tested too, but making voices on a real NVIDIA card is not yet: the test machine has none. If your card gives an error, tell Claude to run it on the processor, and please open an issue.
+- Windows PCs with an ARM chip (Snapdragon) are not tested.
 - Numbers and symbols are read wrong unless they are written out as words. The skill tells Claude to do that for you.
 
 ## Rules
@@ -62,7 +65,7 @@ Only clone your own voice, or a voice whose owner gave you clear permission. Cla
 
 ## Remove it
 
-Delete `~/.claude/skills/voiceover` (the skill) and `~/.claude-voiceover` (the engine, the models and the voices you made).
+Delete `~/.claude/skills/voiceover` (the skill) and `~/.claude-voiceover` (the engine, the models and the voices you made). On Windows, both are in your user folder.
 
 ## Licence
 
