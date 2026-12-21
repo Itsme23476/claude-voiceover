@@ -84,7 +84,7 @@ def setup(yes):
         done(ok=False, error="uv is missing. Ask the user, then install it: " + (
             'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"' if WIN
             else "curl -LsSf https://astral.sh/uv/install.sh | sh"), **s)
-    need = s["download_gb"] + (1 if MLX else 5)   # the installed engine is bigger than its download
+    need = s["download_gb"] + (1 if MLX else 2)   # measured on Windows: 8.4 GB on disk, 12.4 GB with the NVIDIA engine
     if s["free_disk_gb"] < need:
         done(ok=False, error="Not enough free disk: about %d GB is needed during setup." % need, **s)
     if not yes:
@@ -251,9 +251,11 @@ def load(model):
         from mlx_audio.tts.utils import load_model
         return quiet(lambda: load_model(model))
     import torch
+    from huggingface_hub import snapshot_download
     from qwen_tts import Qwen3TTSModel
     gpu = torch.cuda.is_available() and os.environ.get("VOICEOVER_DEVICE") != "cpu"   # VOICEOVER_DEVICE=cpu: if the card fails
-    return quiet(lambda: Qwen3TTSModel.from_pretrained(model, device_map="cuda:0" if gpu else "cpu",
+    folder = snapshot_download(model, local_files_only=True)   # given the name, transformers 4.57 asks the website about it, and we are offline
+    return quiet(lambda: Qwen3TTSModel.from_pretrained(folder, device_map="cuda:0" if gpu else "cpu",
                                                        dtype=torch.bfloat16 if gpu else torch.float32))
 
 

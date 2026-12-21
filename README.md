@@ -14,7 +14,7 @@ It is a small wrapper around an open voice model, [Qwen3-TTS](https://huggingfac
 - Claude Code.
 - A Mac with an M1 chip or newer, or a Windows 10 or 11 PC.
 - On a Mac: about 5 GB of free disk (setup downloads about 4 GB, once).
-- On Windows: about 13 GB of free disk (setup downloads about 8 GB, once), or 16 GB with an NVIDIA graphics card (about 11 GB). An NVIDIA card makes it fast. Without one it still works, but slowly.
+- On Windows: about 10 GB of free disk (setup downloads about 8 GB, once). With an NVIDIA graphics card it is about 13 GB (it downloads about 11 GB). An NVIDIA card makes it fast. Without one it still works, but slowly.
 - Ideally 16 GB of memory.
 
 ## Install
