@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Claude Voiceover: free voiceovers on your own computer (Apple Silicon Mac).
+"""Claude Voiceover: free voiceovers on your own computer (a Mac with an M1 chip or newer, or a Windows PC).
 
   python3 voice.py check                      what is installed, what setup would download
-  python3 voice.py setup --yes                install the voice engine and models (about 4 GB, once)
+  python3 voice.py setup --yes                install the voice engine and models (once; check says how big)
   python3 voice.py voices                     list the voices
   python3 voice.py page                       open a page to listen to every voice
   python3 voice.py speak  --voice Narrator --text "Hello there." [--speed 0.9] [--out ~/Desktop/hello.wav]
@@ -12,18 +12,30 @@
   python3 voice.py selftest                   quick check of the parts that need no model
 
 Every command prints one JSON object on its last line. Nothing is played out loud.
-Engine: Qwen3-TTS (Apache-2.0) through mlx-audio (MIT). Everything runs locally after setup.
+On Windows use "python" in place of "python3", or "uv run --no-project voice.py ..." if there is no Python.
+Engine: Qwen3-TTS (Apache-2.0), through mlx-audio (MIT) on a Mac and through PyTorch and qwen-tts elsewhere.
+The voices are made on this computer.
 """
 import argparse, json, os, platform, re, shutil, subprocess, sys, time, wave
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("VOICEOVER_HOME", Path.home() / ".claude-voiceover")).expanduser().resolve()
-PY = HOME / "venv" / "bin" / "python"
+WIN = os.name == "nt"
+# Two engines for the same voice model: mlx-audio on Apple Silicon, PyTorch on Windows and Linux.
+# VOICEOVER_ENGINE=torch runs the PyTorch one on a Mac, to test it.
+TORCH = os.environ.get("VOICEOVER_ENGINE") == "torch" or sys.platform in ("win32", "linux")
+MLX = not TORCH and sys.platform == "darwin" and platform.machine() == "arm64"
+PY = HOME / "venv" / ("Scripts/python.exe" if WIN else "bin/python")
 BUILTIN, MINE = SKILL / "voices", HOME / "voices"
-DESIGN = "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit"   # makes a voice from a description
-BASE = "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit"            # says new lines in a saved voice
-ENGINE = "mlx-audio==0.6.12"                                    # the version this was tested with
+if MLX:
+    DESIGN = "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit"   # makes a voice from a description
+    BASE = "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit"            # says new lines in a saved voice
+    ENGINE = ["mlx-audio==0.6.12"]                                  # the versions this was tested with
+else:
+    DESIGN, BASE = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+    ENGINE = ["qwen-tts==0.1.1", "torch==2.11.0", "imageio-ffmpeg==0.8.2"]
+CUDA_INDEX = "https://download.pytorch.org/whl/cu128"   # PyTorch for NVIDIA cards on Windows (GTX 10 to RTX 50 series)
 REF_TEXT = ("Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, "
             "with enough space to finish each sentence.")
 DEMO = "Hi, this is one of the voices you can use for free. Type anything you want, press one button, and I will read it for you."
@@ -35,33 +47,57 @@ def done(**info):
     sys.exit(0 if info.get("ok", True) or info.get("needs_yes") else 1)  # asking for a yes is not a failure
 
 
+def nvidia_gb():
+    """Memory of the NVIDIA graphics card in GB; 0 without one. VOICEOVER_NVIDIA_GB overrides it, for tests."""
+    try:
+        return float(os.environ.get("VOICEOVER_NVIDIA_GB") or round(int(subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=30).stdout.split()[0]) / 1024, 1))
+    except Exception:
+        return 0.0
+
+
 def status():
     hub = HOME / "hf" / "hub"
     have = lambda m: (hub / ("models--" + m.replace("/", "--")) / "snapshots").exists()
-    return dict(
-        apple_silicon_mac=sys.platform == "darwin" and platform.machine() == "arm64",
+    s = dict(
+        supported=MLX or TORCH, system="windows" if WIN else "mac" if sys.platform == "darwin" else sys.platform,
         uv=bool(shutil.which("uv")), engine=PY.exists(), models=have(DESIGN) and have(BASE),
         free_disk_gb=round(shutil.disk_usage(HOME if HOME.exists() else Path.home()).free / 1e9, 1), home=str(HOME))
+    if TORCH:
+        gb = s["nvidia_gb"] = nvidia_gb()
+        s["download_gb"] = 11 if WIN and gb else 8   # 7 GB of models; PyTorch for NVIDIA cards is 2.8 GB more
+        s["speed"] = "An NVIDIA graphics card was found: lines are made on it." if gb else \
+            "No NVIDIA graphics card was found. It still works, but every line is made on the processor, which is slow."
+    else:
+        s["download_gb"] = 4
+    return s
 
 
 def setup(yes):
     s = status()
-    if not s["apple_silicon_mac"]:
-        done(ok=False, error="This version needs a Mac with an M1 chip or newer.", **s)
+    if not s["supported"]:
+        done(ok=False, error="This needs a Mac with an M1 chip or newer, or a Windows PC.", **s)
     if s["engine"] and s["models"]:
         done(ok=True, message="Already set up.", **s)
     if not s["uv"]:
-        done(ok=False, error="uv is missing. Ask the user, then install it: curl -LsSf https://astral.sh/uv/install.sh | sh", **s)
-    if s["free_disk_gb"] < 5:
-        done(ok=False, error="Not enough free disk: about 5 GB is needed during setup.", **s)
+        done(ok=False, error="uv is missing. Ask the user, then install it: " + (
+            'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"' if WIN
+            else "curl -LsSf https://astral.sh/uv/install.sh | sh"), **s)
+    need = s["download_gb"] + (1 if MLX else 5)   # the installed engine is bigger than its download
+    if s["free_disk_gb"] < need:
+        done(ok=False, error="Not enough free disk: about %d GB is needed during setup." % need, **s)
     if not yes:
-        done(ok=False, needs_yes=True, will_do="Install the voice engine (about 0.5 GB) and download two voice models "
-             "(about 3.7 GB, Apache-2.0 licence) into " + str(HOME) + ". Run again with --yes after the user agrees.", **s)
+        done(ok=False, needs_yes=True, will_do="Install the voice engine and download two voice models (Apache-2.0 licence), "
+             "about %d GB in all, into %s. %sRun again with --yes after the user agrees." % (
+                 s["download_gb"], HOME, s.get("speed", "") and s["speed"] + " "), **s)
     HOME.mkdir(parents=True, exist_ok=True)
     run = lambda *c, **k: subprocess.run(c, check=True, stdout=sys.stderr, **k)
-    if not PY.exists():
-        run("uv", "venv", "--python", "3.12", str(HOME / "venv"))
-    run("uv", "pip", "install", "--python", str(PY), ENGINE)
+    if not PY.exists():   # on Windows always the x64 Python: the engine has no builds for ARM PCs, which run x64 programs anyway
+        run("uv", "venv", "--python", "cpython-3.12-windows-x86_64-none" if WIN else "3.12", str(HOME / "venv"))
+    if WIN and s.get("nvidia_gb"):   # the PyTorch that uses the graphics card is not on the normal index
+        run("uv", "pip", "install", "--python", str(PY), "--index-url", CUDA_INDEX, "torch==2.11.0")
+    run("uv", "pip", "install", "--python", str(PY), *ENGINE)
     run(str(PY), "-c", "from huggingface_hub import snapshot_download as d\nfor m in %r: d(m)" % ([DESIGN, BASE],),
         env=dict(os.environ, HF_HOME=str(HOME / "hf"), HF_HUB_DISABLE_TELEMETRY="1"))
     done(ok=True, message="Set up. Try: voice.py speak --voice Narrator --text \"Hello there.\"", **status())
@@ -72,7 +108,7 @@ def all_voices():
     out = {}
     for folder, mine in ((BUILTIN, False), (MINE, True)):
         f = folder / "voices.json"
-        for key, v in (json.loads(f.read_text()) if f.exists() else {}).items():
+        for key, v in (json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}).items():
             out[key] = dict(v, key=key, folder=str(folder), mine=mine)
     return out
 
@@ -90,16 +126,16 @@ def find(name):
 def save_voice(key, **v):
     MINE.mkdir(parents=True, exist_ok=True)
     f = MINE / "voices.json"
-    data = json.loads(f.read_text()) if f.exists() else {}
+    data = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     data[key] = v
-    f.write_text(json.dumps(data, indent=1))
+    f.write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 def slug(name, replace=False):
     key = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     if not key:
         done(ok=False, error="Give the voice a name with letters in it.")
-    if key in json.loads((BUILTIN / "voices.json").read_text()):
+    if key in json.loads((BUILTIN / "voices.json").read_text(encoding="utf-8")):
         done(ok=False, error="%r is a built-in voice. Pick another name." % name)
     if key in all_voices() and not replace:   # a clone is hard to get back: never overwrite one silently
         done(ok=False, error="A voice called %r already exists. Pick another name, or ask the user and pass --replace." % name)
@@ -126,13 +162,25 @@ def read_wav(path):
         return np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32767
 
 
+def convert(src, dst):
+    """A WAV to a small .m4a, or any recording to a 24 kHz mono WAV. Returns "" or the error.
+    A Mac has afconvert built in; on Windows the engine brings its own ffmpeg."""
+    m4a = Path(dst).suffix.lower() == ".m4a"
+    if MLX:
+        c = ["afconvert"] + (["-f", "m4af", "-d", "aac"] if m4a else ["-f", "WAVE", "-d", "LEI16@%d" % SR, "-c", "1"])
+    else:
+        import imageio_ffmpeg
+        c = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-v", "error", "-i"]
+    r = subprocess.run(c + [str(src)] + ([] if MLX else ["-vn", "-c:a", "aac", "-b:a", "128k"] if m4a else
+                                         ["-vn", "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s16le"]) + [str(dst)],
+                       capture_output=True, text=True, errors="replace")
+    return "" if r.returncode == 0 else (r.stderr.strip()[-200:] or "could not convert the file")
+
+
 def to_m4a(wav):
-    """Small file for the listening page. macOS has afconvert built in; without it the page uses the WAV."""
+    """Small file for the listening page. If it can't be made, the page uses the WAV."""
     out = Path(wav).with_suffix(".m4a")
-    if shutil.which("afconvert") and subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(wav), str(out)],
-                                                    capture_output=True).returncode == 0:
-        return out
-    return Path(wav)
+    return Path(wav) if convert(wav, out) else out
 
 
 def pitch(a):
@@ -199,8 +247,57 @@ def quiet(fn):
 
 
 def load(model):
-    from mlx_audio.tts.utils import load_model
-    return quiet(lambda: load_model(model))
+    if MLX:
+        from mlx_audio.tts.utils import load_model
+        return quiet(lambda: load_model(model))
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    gpu = torch.cuda.is_available() and os.environ.get("VOICEOVER_DEVICE") != "cpu"   # VOICEOVER_DEVICE=cpu: if the card fails
+    return quiet(lambda: Qwen3TTSModel.from_pretrained(model, device_map="cuda:0" if gpu else "cpu",
+                                                       dtype=torch.bfloat16 if gpu else torch.float32))
+
+
+def free():
+    """Give the memory of a model that is no longer used back, before the next one loads."""
+    import gc
+    gc.collect()
+    if MLX:
+        import mlx.core as mx
+        mx.clear_cache()
+    else:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+
+def one(wavs, sr):
+    import numpy as np
+    assert sr == SR, "expected 24 kHz from the voice model, got %s" % sr
+    return np.asarray(wavs[0], dtype=np.float32).reshape(-1)
+
+
+def take(base, voice, text):
+    """One try at a passage in a saved voice, as samples."""
+    import numpy as np
+    ref = str(Path(voice["folder"]) / voice["ref"])
+    if MLX:
+        import mlx.core as mx
+        kw = dict(ref_audio=ref, ref_text=voice["ref_text"]) if voice.get("ref_text") else dict(ref_audio=ref)
+        r = quiet(lambda: list(base.generate(text=text, **kw)))
+        return np.array(mx.concatenate([x.audio for x in r]) if len(r) > 1 else r[0].audio, dtype=np.float32).reshape(-1)
+    if "_prompt" not in voice:   # the voice is read from its recording once, not again for every passage
+        voice["_prompt"] = base.create_voice_clone_prompt(ref_audio=ref, ref_text=voice.get("ref_text") or None,
+                                                          x_vector_only_mode=not voice.get("ref_text"))
+    return one(*quiet(lambda: base.generate_voice_clone(text=text, language="Auto", voice_clone_prompt=voice["_prompt"])))
+
+
+def describe_take(model, text, instruct):
+    """One try at a new voice from a description, as samples."""
+    import numpy as np
+    if MLX:
+        r = quiet(lambda: list(model.generate_voice_design(text=text, instruct=instruct, language="English")))
+        return np.array(r[0].audio, dtype=np.float32).reshape(-1)
+    return one(*quiet(lambda: model.generate_voice_design(text=text, instruct=instruct, language="English")))
 
 
 def say(base, voice, text):
@@ -208,13 +305,9 @@ def say(base, voice, text):
     About 1 passage in 50 stops a moment too early and clips its last word (2 of about 110 in a 19-minute test).
     A clipped take is still loud in its last 40 ms (0.9 and 1.1 of the take's own level); a finished one has faded
     (0.1 or less in ten takes). So a take that ends loud is made again, up to three times, and the quietest ending wins."""
-    import mlx.core as mx, numpy as np
-    ref = str(Path(voice["folder"]) / voice["ref"])
-    kw = dict(ref_audio=ref, ref_text=voice["ref_text"]) if voice.get("ref_text") else dict(ref_audio=ref)
     best, best_tail = None, 9.0
     for _ in range(3):
-        r = quiet(lambda: list(base.generate(text=text, **kw)))
-        a = np.array(mx.concatenate([x.audio for x in r]) if len(r) > 1 else r[0].audio, dtype=np.float32).reshape(-1)
+        a = take(base, voice, text)
         tail = ends_loud(a)
         if tail < best_tail:
             best, best_tail = a, tail
@@ -232,7 +325,7 @@ def ends_loud(a):
 
 def speak(a):
     import numpy as np
-    text = Path(a.file).expanduser().read_text() if a.file else a.text
+    text = Path(a.file).expanduser().read_text(encoding="utf-8") if a.file else a.text
     if not (text or "").strip():
         done(ok=False, error="Nothing to say: give --text or --file.")
     voice, base, t = find(a.voice), load(BASE), time.time()
@@ -263,7 +356,6 @@ def add_voice(key, name, description, ref_text, kind):
 
 
 def design(a):
-    import mlx.core as mx, numpy as np
     key = slug(a.name, a.replace)
     describe = a.describe.strip().rstrip(".") + ((", speaking in a " + a.mood.strip() + " way") if a.mood else "")
     man = bool(re.search(r"\b(man|male|boy|guy|father|grandfather)\b", describe.lower()))
@@ -271,8 +363,7 @@ def design(a):
     model, note = load(DESIGN), ""
     for attempt in range(1, 5):
         hint = "" if attempt == 1 else (", with a clearly male, medium-low voice" if man else ", with a clearly female voice" if woman else "")
-        r = quiet(lambda: list(model.generate_voice_design(text=REF_TEXT, instruct=describe + hint, language="English")))
-        audio = np.array(r[0].audio, dtype=np.float32).reshape(-1)
+        audio = describe_take(model, REF_TEXT, describe + hint)
         hz, secs = pitch(audio), len(audio) / SR
         # a description without a pitch hint often gives a man's voice that is far too high: check, and try again
         if 6 <= secs <= 16 and not (man and hz > 175) and not (woman and 0 < hz < 140):
@@ -281,7 +372,7 @@ def design(a):
         note = "After four tries the voice still may not match the description (pitch %d Hz). Listen before you use it." % hz
     MINE.mkdir(parents=True, exist_ok=True)
     write_wav(MINE / ("ref_%s.wav" % key), audio)
-    del model; mx.clear_cache()
+    del model; free()
     v, base = add_voice(key, a.name, describe, REF_TEXT, "described")
     out, secs = None, None
     if a.say:   # the file is the --say line in the new voice
@@ -299,9 +390,9 @@ def clone(a):
         done(ok=False, error="No file at %s." % src)
     MINE.mkdir(parents=True, exist_ok=True)
     ref = MINE / ("ref_%s.wav" % key)
-    r = subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@%d" % SR, "-c", "1", str(src), str(ref)], capture_output=True, text=True)
-    if r.returncode != 0:
-        done(ok=False, error="Could not read that recording: " + r.stderr.strip()[:200])
+    err = convert(src, ref)
+    if err:
+        done(ok=False, error="Could not read that recording: " + err)
     audio = read_wav(ref)
     secs = len(audio) / SR
     if secs < 5:
@@ -320,8 +411,8 @@ def remove(a):
     v = find(a.name)
     if not v["mine"]:
         done(ok=False, error="Built-in voices can't be removed.")
-    data = json.loads((MINE / "voices.json").read_text()); data.pop(v["key"])
-    (MINE / "voices.json").write_text(json.dumps(data, indent=1))
+    data = json.loads((MINE / "voices.json").read_text(encoding="utf-8")); data.pop(v["key"])
+    (MINE / "voices.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     for f in MINE.glob("*_%s.*" % v["key"]):
         f.unlink()
     done(ok=True, removed=v["name"])
@@ -342,7 +433,7 @@ def page(a):
     out = Path(a.out).expanduser().resolve() if a.out else HOME / "Voices.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voices</title>
-<style>body{margin:0;background:#f6f1e7;color:#1c1b19;font:16px/1.45 -apple-system,Helvetica,Arial,sans-serif}main{max-width:1100px;margin:0 auto;padding:28px 20px 40px}
+<style>body{margin:0;background:#f6f1e7;color:#1c1b19;font:16px/1.45 -apple-system,Segoe UI,Helvetica,Arial,sans-serif}main{max-width:1100px;margin:0 auto;padding:28px 20px 40px}
 h1{font-size:30px;margin:0 0 6px}.sub{color:#5b574f;margin:0 0 22px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}
 .card{background:#fff;border-radius:14px;padding:16px 16px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}.card b{font-size:19px}.card p{margin:6px 0 12px;color:#4a463f;font-size:14.5px;min-height:42px}
 .tag{font-size:12px;background:#c4552d;color:#fff;border-radius:6px;padding:2px 7px;vertical-align:middle}audio{width:100%}</style>
@@ -350,7 +441,7 @@ h1{font-size:30px;margin:0 0 6px}.sub{color:#5b574f;margin:0 0 22px}.grid{displa
 <div class="grid">''' + "".join(cards) + '''</div></main>
 <script>document.addEventListener('play',e=>document.querySelectorAll('audio').forEach(a=>a!==e.target&&a.pause()),true)</script></html>''', encoding="utf-8")
     if not a.no_open:
-        subprocess.run(["open", str(out)])
+        os.startfile(out) if WIN else subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(out)])
     done(ok=True, page=str(out), voices=len(cards))
 
 
@@ -366,6 +457,12 @@ def selftest():
     fade = tone * np.linspace(1, 0, len(tone)) ** 8
     assert ends_loud(tone) > 0.8 and ends_loud(fade) < 0.1, (ends_loud(tone), ends_loud(fade))
     assert find("the narrator voice")["name"] == "Narrator" and len(all_voices()) >= 15
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:   # there and back through the converter: WAV to m4a to WAV
+        write_wav(Path(d) / "a.wav", tone)
+        assert to_m4a(Path(d) / "a.wav").suffix == ".m4a" and not convert(Path(d) / "a.m4a", Path(d) / "b.wav")
+        back = read_wav(Path(d) / "b.wav")
+        assert abs(len(back) / len(tone) - 1) < 0.05 and 110 <= pitch(back) <= 130, (len(back), pitch(back))
     done(ok=True, message="selftest passed")
 
 
@@ -394,9 +491,10 @@ def main():
     s = status()
     if not (s["engine"] and s["models"]):
         done(ok=False, error="Not set up yet. Run: voice.py setup", **s)
-    if Path(sys.prefix).resolve() != (HOME / "venv").resolve():   # hand over to the engine's own Python, offline
-        os.execve(str(PY), [str(PY), __file__] + sys.argv[1:],
-                  dict(os.environ, HF_HOME=str(HOME / "hf"), HF_HUB_OFFLINE="1", TOKENIZERS_PARALLELISM="false"))
+    # hand over to the engine's own Python, offline (os.execve does not wait on Windows, so run it and pass its exit code on)
+    if Path(sys.prefix).resolve() != (HOME / "venv").resolve():
+        sys.exit(subprocess.run([str(PY), __file__] + sys.argv[1:], env=dict(
+            os.environ, HF_HOME=str(HOME / "hf"), HF_HUB_OFFLINE="1", TOKENIZERS_PARALLELISM="false", PYTHONUTF8="1")).returncode)
     dict(speak=speak, design=design, clone=clone, selftest=lambda _: selftest())[a.cmd](a)
 
 

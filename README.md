@@ -7,13 +7,15 @@ A free skill for Claude Code that makes voiceovers on your own computer.
 - **A clone of your own voice** from a 15-second recording.
 - No account, no credits. After the first setup, nothing leaves your computer.
 
-It is a small wrapper around an open voice model, [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) (Apache-2.0), run with [mlx-audio](https://pypi.org/project/mlx-audio/) (MIT).
+It is a small wrapper around an open voice model, [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) (Apache-2.0), run with [mlx-audio](https://pypi.org/project/mlx-audio/) (MIT) on a Mac, and with PyTorch and [qwen-tts](https://pypi.org/project/qwen-tts/) (Apache-2.0) on Windows.
 
 ## What you need
 
 - Claude Code.
-- A Mac with an M1 chip or newer. Windows is not supported yet.
-- About 5 GB of free disk (setup downloads about 4 GB, once), and ideally 16 GB of memory.
+- A Mac with an M1 chip or newer, or a Windows 10 or 11 PC.
+- On a Mac: about 5 GB of free disk (setup downloads about 4 GB, once).
+- On Windows: about 13 GB of free disk (setup downloads about 8 GB, once), or 16 GB with an NVIDIA graphics card (about 11 GB). An NVIDIA card makes it fast. Without one it still works, but slowly.
+- Ideally 16 GB of memory.
 
 ## Install
 
@@ -27,8 +29,8 @@ and set it up on this computer.
 For an agent doing the install:
 
 1. `git clone https://github.com/Itsme23476/claude-voiceover ~/.claude/skills/voiceover`
-2. `python3 ~/.claude/skills/voiceover/voice.py check`
-3. Tell the user that setup downloads about 4 GB once, and ask. If `uv` is missing, ask before installing it (`curl -LsSf https://astral.sh/uv/install.sh | sh`).
+2. `python3 ~/.claude/skills/voiceover/voice.py check`. On Windows use `python`, or `uv run --no-project` if there is no Python.
+3. Tell the user how much setup downloads, once (`download_gb` in the answer: about 4 GB on a Mac, 8 to 11 GB on Windows), and ask. On Windows also tell them what `speed` says. If `uv` is missing, ask before installing it. On a Mac: `curl -LsSf https://astral.sh/uv/install.sh | sh`. On Windows: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`.
 4. `python3 ~/.claude/skills/voiceover/voice.py setup --yes`
 5. Make a short test line: `python3 ~/.claude/skills/voiceover/voice.py speak --voice Narrator --text "Hello there."`
 6. Claude Code lists the skill in new sessions. In this session, read `~/.claude/skills/voiceover/SKILL.md` and follow it.
@@ -48,7 +50,7 @@ Write a 30-second intro for a video about sourdough, then turn it into a voiceov
 
 ## Honest limits
 
-- Mac only for now, and it needs Claude Code.
+- It needs Claude Code, and a Mac with an M1 chip or newer or a Windows PC. Macs with an Intel chip don't work.
 - About 10 languages; English is the one that was tested.
 - No dubbing, no emotion slider, 15 voices and not thousands.
 - Slower than a cloud service: a 10-second line takes about 6 seconds on an M1 Pro.

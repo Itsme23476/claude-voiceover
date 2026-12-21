@@ -11,13 +11,16 @@ Everything runs on this computer through one script in this folder:
 python3 <this folder>/voice.py <command>
 ```
 
+On Windows, use `python` in place of `python3`. If Windows has no Python, run it as `uv run --no-project <this folder>/voice.py <command>`: uv brings its own Python.
+
 Every command prints one JSON object on its last line. Read that line and tell the user what happened in plain words. The engine prints a few loading notes and a `[transformers]` warning before it; those are normal, not errors.
 
 ## Rules
 
-- **First use:** run `check`. If `engine` or `models` is false, tell the user that setup installs a voice engine and downloads two voice models, about 4 GB, once, and ask. After a yes, run `setup --yes` (it takes a few minutes; run it in the background if you can). If `uv` is false, ask before installing it.
-- **It needs a Mac with an M1 chip or newer.** `check` says so. On any other computer, say that plainly and stop.
-- **Never play audio unless the user asks.** Give the file path. **If you can show files inside the app** (the Claude desktop app), show the finished audio file there, so the user gets a player and presses play. Otherwise, if they ask to hear it, use `afplay <file>`.
+- **First use:** run `check`. If `engine` or `models` is false, tell the user that setup installs a voice engine and downloads two voice models, once, and ask. `download_gb` in the answer is the size: about 4 GB on a Mac, about 8 GB on Windows, about 11 GB on Windows with an NVIDIA graphics card. After a yes, run `setup --yes` (it takes a few minutes, longer on Windows; run it in the background if you can). If `uv` is false, ask before installing it.
+- **It needs a Mac with an M1 chip or newer, or a Windows PC.** If `supported` is false in `check`, say that plainly and stop.
+- **On Windows, pass on what `speed` says in `check`** before the user agrees to setup. With an NVIDIA graphics card, lines are made on the card. Without one it still works, but every line is made on the processor, which is slow.
+- **Never play audio unless the user asks.** Give the file path. **If you can show files inside the app** (the Claude desktop app), show the finished audio file there, so the user gets a player and presses play. Otherwise, if they ask to hear it, use `afplay <file>` on a Mac. On Windows, open it in their player: `start "" "<file>"`.
 - **Write numbers and symbols out as words before you speak them.** "$22" becomes "twenty-two dollars", "2026" becomes "twenty twenty-six", "10%" becomes "ten percent", "v2.5" becomes "version two point five". The voice model reads digits and symbols wrong. Keep the rest of the user's wording exactly. If an unusual abbreviation comes out wrong, spell it the way it sounds.
 - **Cloning is only for the user's own voice**, or a voice whose owner gave them clear permission. Before you clone, the user must say so in their own words. Then pass `--my-own-voice`. Never clone a celebrity, a public figure, or a voice taken from a video or recording the user does not own. If you are not sure, don't. Offer a voice made from a description instead.
 - **Where files go:** if the user names a place, pass `--out` with a readable file name, such as `--out ~/Desktop/sourdough-intro.wav`. Without `--out`, the file goes to a `voiceovers` folder in the current folder, named after the voice and the time. Use `.wav`, or `.m4a` for a small file.
@@ -52,12 +55,13 @@ The voices speak about 2.8 words a second. So 15 seconds is about 40 words, 30 s
 ## Making a good voice
 
 - **Describing a voice:** say who is speaking and how: man or woman, rough age, accent, pitch (deep, medium, high) and delivery (calm, fast, warm). The script checks the result and tries again if a man's voice comes out too high. A voice is made once and then stays the same on every line.
-- **Cloning:** ask for 10 to 20 seconds of the user speaking normally in a quiet room, with no music. Any recording a Mac can open works (m4a, wav, mp3, aiff). Under 5 seconds is refused; under 10 works but matches less well, so say so. Have them read these two sentences, so you know the words: "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence." Pass exactly what was said as `--words`. Without the words the match is weaker.
+- **Cloning:** ask for 10 to 20 seconds of the user speaking normally in a quiet room, with no music. The usual recording files work (m4a, wav, mp3, aiff, flac). Under 5 seconds is refused; under 10 works but matches less well, so say so. Have them read these two sentences, so you know the words: "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence." Pass exactly what was said as `--words`. Without the words the match is weaker.
 - **If a line comes out wrong,** run it again. Every take is a little different, and nothing is counted.
 
 ## Limits to be honest about
 
-- Apple Silicon Macs only for now.
+- A Mac with an M1 chip or newer, or a Windows PC. Macs with an Intel chip don't work.
+- On Windows it is fast only with an NVIDIA graphics card. Without one it works, slowly.
 - About 10 languages; English is the one that was tested.
 - A saved voice cannot change mood from line to line. Make a second voice with `--mood` for that.
 - A 10-second line takes about 6 seconds on an M1 Pro. The first line after a pause is slower.
@@ -68,4 +72,5 @@ The voices speak about 2.8 words a second. So 15 seconds is about 40 words, 30 s
 - `"error": "Not set up yet"`: run `check`, then follow the first rule.
 - `"error": "No voice called ..."`: the answer lists the voices. Ask which one they meant.
 - A warning about digits or symbols: rewrite those parts as words and run it again.
+- On Windows with an NVIDIA card, an error that mentions CUDA or memory: set `VOICEOVER_DEVICE=cpu` and run the command again. That makes the line on the processor: slower, but it does not need the card. Tell the user.
 - Anything else: run `selftest`. If that passes, show the user the error text.

@@ -1,0 +1,76 @@
+# Runs every command of the skill on a real Windows machine (no graphics card, so everything is made on the processor).
+# The second job pretends an NVIDIA card is there, to test that install path; it still speaks on the processor.
+name: Windows test
+on:
+  workflow_dispatch:
+  push:
+    paths: [voice.py, voices/voices.json, .github/workflows/windows.yml]
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        card: ["", "8"]
+    env:
+      VOICEOVER_NVIDIA_GB: ${{ matrix.card }}
+      REF: "Every small project starts with a clear idea. Today I am recording a short sample in my normal voice, with enough space to finish each sentence."
+    defaults:
+      run:
+        shell: bash   # Claude Code on Windows runs its commands in Git Bash too
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv the way the skill tells the user to
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+          "$env:USERPROFILE\.local\bin" >> $env:GITHUB_PATH
+      - name: Voice models from an earlier run
+        uses: actions/cache@v4
+        with:
+          path: ~/.claude-voiceover/hf
+          key: qwen3-tts-models-1
+      - name: check, then setup asks for a yes (exit 0)
+        run: |
+          uv run --no-project voice.py check
+          uv run --no-project voice.py setup
+      - name: setup
+        run: uv run --no-project voice.py setup --yes
+      - name: the PyTorch that was installed
+        run: |
+          ~/.claude-voiceover/venv/Scripts/python.exe -c "import torch, sys; print(torch.__version__, sys.version); assert ('+cu128' in torch.__version__) == bool('${{ matrix.card }}')"
+          uv run --no-project voice.py check
+      - name: selftest (also the audio converter)
+        run: uv run --no-project voice.py selftest
+      - name: speak
+        run: |
+          mkdir -p out
+          uv run --no-project voice.py speak --voice Narrator --text "You can now create voiceovers for free, on your own computer." --out out/narrator.wav
+      - name: speak to m4a, slower, from a file with curly quotes
+        if: matrix.card == ''
+        run: |
+          printf '%s\n' "Deep in the forest, a small river begins its long journey to the sea. It doesn’t hurry — and it never stops." > out/script.txt
+          uv run --no-project voice.py speak --voice Documentary --speed 0.9 --file out/script.txt --out out/doc.m4a
+      - name: clone is refused without the confirmation, then made (a made-up voice stands in for a recording)
+        if: matrix.card == ''
+        run: |
+          uv run --no-project voice.py speak --voice Vlogger --text "$REF" --out out/rec.m4a
+          uv run --no-project voice.py clone --name "Check clone" --recording out/rec.m4a --words "$REF" && exit 1 || true
+          uv run --no-project voice.py clone --name "Check clone" --recording out/rec.m4a --words "$REF" --my-own-voice
+          uv run --no-project voice.py speak --voice "Check clone" --text "This is not me talking. My computer is reading this line in my voice." --out out/clone_line.wav
+      - name: a new voice from a description
+        if: matrix.card == ''
+        run: uv run --no-project voice.py design --name "Check captain" --describe "a deep, gravelly British man in his sixties, calm and serious" --say "Welcome aboard. I will be your narrator today."
+      - name: page, voices, remove
+        if: matrix.card == ''
+        run: |
+          uv run --no-project voice.py page --no-open --out out/voices.html
+          uv run --no-project voice.py voices
+          uv run --no-project voice.py remove --name "Check clone"
+          cp voiceovers/*.wav out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-audio-${{ matrix.card || 'no-card' }}
+          path: out
